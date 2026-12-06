@@ -922,6 +922,14 @@ class NavigationTest(DemoTestCase):
         self.assertContains(response, f'href="{ISSUER}/accounts/profile/"')
         self.assertContains(response, f'src="{ISSUER}/media/ada.png"')
 
+    def test_entry_of_this_demo_is_active(self):
+        self.fake.navigation = {'id': 'user-1', 'apps': [self.app('wiki'), self.app('demo', 'http://testserver/')]}
+        self.login()
+        response = self.client.get(reverse('relying_party:home'))
+        self.assertContains(response, '<a class="nav-link active" href="http://testserver/" aria-current="page">demo</a>',
+                            html=True)
+        self.assertContains(response, '<a class="nav-link" href="https://wiki.example.com/">wiki</a>', html=True)
+
     def test_four_applications_without_dropdown(self):
         self.fake.navigation = {'id': 'user-1', 'apps': [self.app(f'app{i}') for i in range(4)]}
         self.login()
@@ -973,13 +981,15 @@ class SessionMaxAgeTest(DemoTestCase):
 
 
 class BrandLinkTest(DemoTestCase):
-    def test_brand_links_to_the_identity_provider_after_the_login(self):
+    def test_brand_names_the_demo_and_the_identity_provider_follows_after_the_login(self):
         self.assertContains(self.client.get(reverse('relying_party:home')), '<a class="navbar-brand" href="/">')
         self.idp.home_uri = 'https://idp.example.com/'
         self.idp.save()
         self.login()
         response = self.client.get(reverse('relying_party:home'))
-        self.assertContains(response, '<a class="navbar-brand" href="https://idp.example.com/">')
+        # The brand stays with the demo, so its bar does not look like the one of the identity provider.
+        self.assertContains(response, '<a class="navbar-brand" href="/">')
+        self.assertContains(response, 'href="https://idp.example.com/"')
 
 
 class StrongAuthenticationTest(DemoTestCase):
