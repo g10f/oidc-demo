@@ -26,7 +26,7 @@ from django.views.decorators.http import require_POST
 from . import browser_session, protocol
 from .api import bearer_token_required, validate_access_token
 from .errors import ProtocolError
-from .models import Client
+from .models import Client, IdentityProvider
 from .users import RolesMissing, update_user
 
 logger = logging.getLogger(__name__)
@@ -293,6 +293,19 @@ def picture(request):
             request.session.pop(browser_session.NAVIGATION_KEY, None)  # the bar shows the picture too
             messages.success(request, gettext('The picture is uploaded.'))
     return HttpResponseRedirect(reverse('relying_party:userinfo'))
+
+
+def navbar_identity_provider(request):
+    """
+    The identity provider on the left of the navigation bar of base.html: the one of the current login, otherwise the
+    first active one with the navigation API of the g10f SSO (the SSO whose bar this is). So the bar looks the same
+    before and after the login. None if there is none; the bar then names the demo.
+    """
+    login, client = browser_session.current_login(request)
+    if client is not None:
+        return client.identity_provider
+    return (IdentityProvider.objects.filter(is_active=True).exclude(user_navigation_uri='').exclude(home_uri='')
+            .first())
 
 
 def user_navigation(request):

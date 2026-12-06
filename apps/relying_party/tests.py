@@ -982,12 +982,22 @@ class SessionMaxAgeTest(DemoTestCase):
 
 class BrandLinkTest(DemoTestCase):
     def test_brand_links_to_the_identity_provider_after_the_login(self):
+        # Without a navigation API no identity provider is the one of the bar: before the login it names the demo.
         self.assertContains(self.client.get(reverse('relying_party:home')), '<a class="navbar-brand" href="/">')
         self.idp.home_uri = 'https://idp.example.com/'
         self.idp.save()
         self.login()
         response = self.client.get(reverse('relying_party:home'))
         self.assertContains(response, '<a class="navbar-brand" href="https://idp.example.com/">')
+
+
+    def test_brand_links_to_the_sso_before_the_login(self):
+        self.idp.home_uri = 'https://idp.example.com/'
+        self.idp.user_navigation_uri = f'{ISSUER}/navigation/'
+        self.idp.save()
+        response = self.client.get(reverse('relying_party:home'))
+        self.assertContains(response, '<a class="navbar-brand" href="https://idp.example.com/">')
+        self.assertContains(response, str(self.idp))
 
 
 class StrongAuthenticationTest(DemoTestCase):

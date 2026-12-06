@@ -24,16 +24,17 @@
 <body>
 {#
   The same navigation bar as in the g10f SSO and the other apps connected to it (sso/templates/include/
-  global_navigation.html): the identity provider on the left, the applications of the user from the navigation API,
-  the profile on the right. Without navigation API the same layout with the user info of this demo.
+  global_navigation.html): the identity provider on the left (also before the login, see navbar_identity_provider),
+  the applications of the user from the navigation API, the profile on the right. Without navigation API the same
+  layout with the user info of this demo.
 #}
 {%- set navigation = user_navigation(request) %}
 {%- set apps = navigation.apps if navigation else [] %}
-{%- set idp_home = login_client.identity_provider.home_uri if login_client else '' %}
+{%- set brand_idp = navbar_identity_provider(request) %}
 {%- set strong = login_client and is_strong_authentication(login, login_client.identity_provider) %}
 <nav class="navbar navbar-expand-md navbar-dark fixed-top bg-brand">
   <div class="container-xxl">
-    <a class="navbar-brand" href="{{ idp_home or url('relying_party:home') }}">
+    <a class="navbar-brand" href="{{ (brand_idp.home_uri if brand_idp else '') or url('relying_party:home') }}">
       <svg xmlns="http://www.w3.org/2000/svg" width="40" height="32" fill="currentColor" class="brand-logo" viewBox="0 0 100 100" aria-hidden="true">
         {# Prompt sign ">" cut out of a filled circle, so the logo takes the text colour of the navbar. #}
         <mask id="brand-logo-cut">
@@ -42,7 +43,7 @@
         </mask>
         <circle cx="50" cy="50" r="47" mask="url(#brand-logo-cut)"/>
       </svg>
-      {% if login_client %}{{ login_client.identity_provider }}{% else %}OIDC Demo{% endif %}
+      {% if brand_idp %}{{ brand_idp }}{% else %}OIDC Demo{% endif %}
     </a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse"
             aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">

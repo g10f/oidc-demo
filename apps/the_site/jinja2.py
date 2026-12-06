@@ -11,7 +11,7 @@ from jinja2 import Environment
 
 from relying_party.browser_session import current_login, is_strong_authentication
 from relying_party.protocol import is_http_url
-from relying_party.views import user_navigation
+from relying_party.views import navbar_identity_provider, user_navigation
 from the_site import __version__
 
 
@@ -40,6 +40,7 @@ def environment(**options):
         'current_login': current_login,
         'is_strong_authentication': is_strong_authentication,
         'user_navigation': user_navigation,
+        'navbar_identity_provider': navbar_identity_provider,
         'about_url': settings.ABOUT_URL,
         'enable_plausible': settings.ENABLE_PLAUSIBLE,
         'domain': settings.DOMAIN,
