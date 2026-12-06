@@ -11495,6 +11495,37 @@ html[data-theme=light] .theme-icon-when-light {
   display: inline-block;
 }
 
+.navbar-dark .navbar-apps .nav-link.active {
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+.navbar-apps {
+  margin-bottom: 0.5rem;
+}
+
+@media (min-width: 768px) {
+  .navbar-dark .navbar-collapse {
+    align-self: stretch;
+  }
+  .navbar-dark .navbar-apps {
+    align-self: stretch;
+    margin-top: -0.5rem;
+    margin-bottom: -0.5rem;
+  }
+  .navbar-dark .navbar-apps .nav-item {
+    display: flex;
+  }
+  .navbar-dark .navbar-apps .nav-link {
+    display: flex;
+    align-items: center;
+    border-top: 0.25rem solid transparent;
+    border-bottom: 0.25rem solid transparent;
+  }
+  .navbar-dark .navbar-apps .nav-link.active {
+    background-color: transparent;
+    border-bottom-color: #009ee0;
+  }
+}
 .sidebar {
   background-color: rgba(var(--bs-brand-light-rgb), 0.05);
   border-radius: 0.25rem;

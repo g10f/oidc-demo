@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="author" content="g10f">
   <title>{% block title %}OIDC Demo{% endblock %}</title>
-  {# The same icons as the g10f SSO: the prompt sign ">_" in a circle, like the logo in the navigation bar #}
+  {# The same icons as the g10f SSO: the prompt sign ">" in a circle, like the logo in the navigation bar #}
   <link rel="apple-touch-icon" href="{{ static('root/apple-touch-icon.png') }}" sizes="180x180">
   <link rel="icon" href="{{ static('root/favicon-32x32.png') }}" sizes="32x32" type="image/png">
   <link rel="icon" href="{{ static('root/favicon-16x16.png') }}" sizes="16x16" type="image/png">
@@ -24,11 +24,8 @@
 <body>
 {#
   The same navigation bar as in the g10f SSO and the other apps connected to it (sso/templates/include/
-  global_navigation.html): the applications of the user from the navigation API, the profile on the right. Without
-  navigation API the same layout with the user info of this demo.
-  Unlike the SSO the brand names this demo and the identity provider follows as a link of its own: with the same
-  colours and the same applications both bars would otherwise look the same, and nobody would see which one they are in.
-  The entry of this demo in the applications is marked as active for the same reason.
+  global_navigation.html): the identity provider on the left, the applications of the user from the navigation API,
+  the profile on the right. Without navigation API the same layout with the user info of this demo.
 #}
 {%- set navigation = user_navigation(request) %}
 {%- set apps = navigation.apps if navigation else [] %}
@@ -36,31 +33,27 @@
 {%- set strong = login_client and is_strong_authentication(login, login_client.identity_provider) %}
 <nav class="navbar navbar-expand-md navbar-dark fixed-top bg-brand">
   <div class="container-xxl">
-    <a class="navbar-brand" href="{{ url('relying_party:home') }}">
+    <a class="navbar-brand" href="{{ idp_home or url('relying_party:home') }}">
       <svg xmlns="http://www.w3.org/2000/svg" width="40" height="32" fill="currentColor" class="brand-logo" viewBox="0 0 100 100" aria-hidden="true">
-        {# Prompt sign ">_" cut out of a filled circle, so the logo takes the text colour of the navbar. #}
+        {# Prompt sign ">" cut out of a filled circle, so the logo takes the text colour of the navbar. #}
         <mask id="brand-logo-cut">
           <rect width="100" height="100" fill="white"/>
-          <polyline points="35,23 53,50 35,77" fill="none" stroke="black" stroke-width="12" stroke-miterlimit="10"/>
-          <line x1="56" y1="74" x2="70" y2="74" stroke="black" stroke-width="12"/>
+          <polyline points="39,23 57,50 39,77" fill="none" stroke="black" stroke-width="12" stroke-miterlimit="10"/>
         </mask>
         <circle cx="50" cy="50" r="47" mask="url(#brand-logo-cut)"/>
       </svg>
-      OIDC Demo
+      {% if login_client %}{{ login_client.identity_provider }}{% else %}OIDC Demo{% endif %}
     </a>
-    {% if login_client %}
-      <a class="navbar-text text-white-50 text-decoration-none me-3 d-none d-lg-inline" href="{{ idp_home or '#' }}"
-         title="{{ _('Identity provider') }}"><i class="bi bi-box-arrow-up-right"></i> {{ login_client.identity_provider }}</a>
-    {% endif %}
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse"
             aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
       <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="navbarCollapse">
-      <ul class="navbar-nav me-auto mb-2 mb-md-0">
-        {%- set own_origin = request.scheme ~ '://' ~ request.get_host() %}
+      <ul class="navbar-nav navbar-apps me-auto">
         {% for app in (apps if apps|length < 5 else apps[:3]) %}
-          {%- set own = app.href.startswith(own_origin) %}
+          {#- The entry of this demo is marked as active: the bar looks like the one of the SSO, so this shows where
+              the user is. Compared by host only, the scheme behind the proxy may differ. #}
+          {%- set own = app.href.split('/')[2:3] == [request.get_host()] %}
           <li class="nav-item"><a class="nav-link{% if own %} active{% endif %}" href="{{ app.href }}"{% if own %} aria-current="page"{% endif %}>{{ app.title }}</a></li>
         {% endfor %}
         {% if apps|length >= 5 %}
@@ -68,7 +61,7 @@
             <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown"
                aria-expanded="false">{{ _('More') }}</a>
             <ul class="dropdown-menu" aria-labelledby="navbarDropdown">
-              {% for app in apps[3:] %}<li><a class="dropdown-item" href="{{ app.href }}">{{ app.title }}</a></li>{% endfor %}
+              {% for app in apps[3:] %}{% set own = app.href.split('/')[2:3] == [request.get_host()] %}<li><a class="dropdown-item{% if own %} active{% endif %}" href="{{ app.href }}"{% if own %} aria-current="page"{% endif %}>{{ app.title }}</a></li>{% endfor %}
             </ul>
           </li>
         {% endif %}

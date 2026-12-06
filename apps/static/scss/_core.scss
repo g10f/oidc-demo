@@ -246,3 +246,42 @@ html[data-theme="dark"] .theme-icon-when-dark {
 html[data-theme="light"] .theme-icon-when-light {
   display: inline-block;
 }
+
+// The entry of this demo in the applications of the SSO navigation bar. Bootstrap marks an active link in a dark
+// navbar only by full instead of half white, which is hardly visible. Like on the blog sites (blog-site
+// _custom.scss) the active one gets a line at the lower edge of the bar on wide screens; in the collapsed menu a
+// light background instead.
+.navbar-dark .navbar-apps .nav-link.active {
+  background-color: rgba($white, .15);
+}
+// The margins are set here and not with mb-2 mb-md-0 in the template: those utilities are !important and would
+// override the negative margins below.
+.navbar-apps {
+  margin-bottom: $spacer * .5;
+}
+@include media-breakpoint-up(md) {
+  // The list of applications fills the whole height of the bar, whatever is the highest item (brand, picture of
+  // the user), so that the line sits exactly on the lower edge.
+  .navbar-dark .navbar-collapse {
+    align-self: stretch;
+  }
+  .navbar-dark .navbar-apps {
+    align-self: stretch;
+    margin-top: -$navbar-padding-y;
+    margin-bottom: -$navbar-padding-y;
+  }
+  .navbar-dark .navbar-apps .nav-item {
+    display: flex;
+  }
+  .navbar-dark .navbar-apps .nav-link {
+    display: flex;
+    align-items: center;
+    // the same width at the top keeps the text in the middle
+    border-top: $navbar-padding-y * .5 solid transparent;
+    border-bottom: $navbar-padding-y * .5 solid transparent;
+  }
+  .navbar-dark .navbar-apps .nav-link.active {
+    background-color: transparent;
+    border-bottom-color: $brand-light;
+  }
+}
