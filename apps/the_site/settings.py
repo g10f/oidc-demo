@@ -37,10 +37,17 @@ if not SECRET_KEY:
         raise ImproperlyConfigured(
             'The environment variable SECRET_KEY must be set, you can generate a value with: openssl rand -hex 32')
 
+# keep passwords in URLs (broker, database), client secrets, codes and tokens out of the error mails
+DEFAULT_EXCEPTION_REPORTER = 'the_site.exception_reporter.CredentialsSafeExceptionReporter'
+DEFAULT_EXCEPTION_REPORTER_FILTER = 'the_site.exception_reporter.CredentialsSafeExceptionReporterFilter'
+
 DATABASES = {
     'default': dj_database_url.config(
         default=os.getenv('DATABASE_URL', 'postgres://oidc_demo:oidc_demo@localhost:5432/oidc_demo'),
-        conn_max_age=60)
+        conn_max_age=60,
+        # A kept connection dies when CloudNativePG switches the primary (nightly node updates). Without the check
+        # the next request on it fails with a 500; with it Django opens a new connection instead.
+        conn_health_checks=True)
 }
 
 INSTALLED_APPS = [
