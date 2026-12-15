@@ -8,7 +8,7 @@ asgiref==3.13.0
     # via
     #   -c requirements/base.txt
     #   django
-babel==2.18.0
+babel==2.19.0
     # via -r requirements/dev.in
 build==1.6.1
     # via pip-tools
@@ -26,7 +26,7 @@ charset-normalizer==3.5.2
     #   requests
 click==8.5.0
     # via pip-tools
-cryptography==50.0.2
+cryptography==51.0.1
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
@@ -61,11 +61,11 @@ packaging==26.3
     #   wheel
 pip-tools==7.7.0
     # via -r requirements/dev.in
-psycopg==3.3.9
+psycopg==3.3.10
     # via
     #   -c requirements/base.txt
     #   -r requirements/base.in
-psycopg-c==3.3.9
+psycopg-c==3.3.10
     # via
     #   -c requirements/base.txt
     #   psycopg
