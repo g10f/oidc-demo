@@ -10,7 +10,7 @@
     "vendor": "cp node_modules/bootstrap/dist/js/bootstrap.bundle.min.js node_modules/bootstrap/dist/js/bootstrap.bundle.min.js.map apps/static/js/vendor/ && cp node_modules/bootstrap-icons/font/bootstrap-icons.css node_modules/bootstrap-icons/font/bootstrap-icons.min.css apps/static/font/ && cp node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff node_modules/bootstrap-icons/font/fonts/bootstrap-icons.woff2 apps/static/font/fonts/"
   },
   "dependencies": {
-    "bootstrap": "^5.3.8",
+    "bootstrap": "^5.3.9",
     "bootstrap-icons": "^1.13.2"
   },
   "devDependencies": {
