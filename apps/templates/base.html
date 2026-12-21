@@ -24,69 +24,68 @@
 <body>
 {#
   The same navigation bar as in the g10f SSO and the other apps connected to it (sso/templates/include/
-  global_navigation.html): the identity provider on the left (also before the login, see navbar_identity_provider),
-  the applications of the user from the navigation API, the profile on the right. Without navigation API the same
+  global_navigation.html): the name of this demo on the left, the applications of the user from the navigation API
+  behind the grid icon (this demo marked), the user menu and the colour mode toggle. Without navigation API the same
   layout with the user info of this demo.
+
+  A deployment can restyle the bar without changing the image, with templates in EXTRA_TEMPLATE_DIR (settings.py):
+  - theme/navbar_header.html replaces include/navbar_header.html, the first row of the bar (name and toggler; on
+    small screens the only row while the menu is closed);
+  - theme/navbar_end.html is added at the right end of the bar (e.g. a logo and a <style> element).
 #}
 {%- set navigation = user_navigation(request) %}
 {%- set apps = navigation.apps if navigation else [] %}
-{%- set brand_idp = navbar_identity_provider(request) %}
 {%- set strong = login_client and is_strong_authentication(login, login_client.identity_provider) %}
-<nav class="navbar navbar-expand-md navbar-dark fixed-top bg-brand">
+<nav class="navbar navbar-expand-md navbar-dark fixed-top bg-brand" id="global-navbar">
   <div class="container-xxl">
-    <a class="navbar-brand" href="{{ (brand_idp.home_uri if brand_idp else '') or url('relying_party:home') }}">
-      <svg xmlns="http://www.w3.org/2000/svg" width="40" height="32" fill="currentColor" class="brand-logo" viewBox="0 0 100 100" aria-hidden="true">
-        {# Prompt sign ">" cut out of a filled circle, so the logo takes the text colour of the navbar. #}
-        <mask id="brand-logo-cut">
-          <rect width="100" height="100" fill="white"/>
-          <polyline points="39,23 57,50 39,77" fill="none" stroke="black" stroke-width="12" stroke-miterlimit="10"/>
-        </mask>
-        <circle cx="50" cy="50" r="47" mask="url(#brand-logo-cut)"/>
-      </svg>
-      {% if brand_idp %}{{ brand_idp }}{% else %}OIDC Demo{% endif %}
-    </a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse"
-            aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation">
-      <span class="navbar-toggler-icon"></span>
-    </button>
+    <div class="navbar-header">
+      {% include ['theme/navbar_header.html', 'include/navbar_header.html'] %}
+    </div>
     <div class="collapse navbar-collapse" id="navbarCollapse">
-      <ul class="navbar-nav navbar-apps me-auto">
-        {% for app in (apps if apps|length < 5 else apps[:3]) %}
-          {#- The entry of this demo is marked as active: the bar looks like the one of the SSO, so this shows where
-              the user is. Compared by host only, the scheme behind the proxy may differ. #}
-          {%- set own = app.href.split('/')[2:3] == [request.get_host()] %}
-          <li class="nav-item"><a class="nav-link{% if own %} active{% endif %}" href="{{ app.href }}"{% if own %} aria-current="page"{% endif %}>{{ app.title }}</a></li>
-        {% endfor %}
-        {% if apps|length >= 5 %}
+      <ul class="navbar-nav me-auto mb-2 mb-md-0">
+        {% if apps %}
           <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-bs-toggle="dropdown"
-               aria-expanded="false">{{ _('More') }}</a>
-            <ul class="dropdown-menu" aria-labelledby="navbarDropdown">
-              {% for app in apps[3:] %}{% set own = app.href.split('/')[2:3] == [request.get_host()] %}<li><a class="dropdown-item{% if own %} active{% endif %}" href="{{ app.href }}"{% if own %} aria-current="page"{% endif %}>{{ app.title }}</a></li>{% endfor %}
+            <a class="nav-link" href="#" id="navbarAppsDropdown" role="button" data-bs-toggle="dropdown"
+               aria-expanded="false" title="{{ _('Applications') }}" aria-label="{{ _('Applications') }}">
+              <i class="bi bi-grid-3x3-gap-fill"></i>
+            </a>
+            <ul class="dropdown-menu" aria-labelledby="navbarAppsDropdown">
+              {% for app in apps %}
+                {#- The entry of this demo is marked, compared by host only: the scheme behind the proxy may differ. #}
+                {%- set own = app.href.split('/')[2:3] == [request.get_host()] %}
+                <li><a class="dropdown-item{% if own %} active{% endif %}" href="{{ app.href }}"{% if own %} aria-current="page"{% endif %}>{{ app.title }}</a></li>
+              {% endfor %}
             </ul>
           </li>
         {% endif %}
       </ul>
       <ul class="navbar-nav">
         {% if request.user.is_authenticated %}
-          <li class="nav-item">
-            {% if navigation and navigation.profile %}
-              <a class="nav-link" href="{{ navigation.profile.href }}">
-                {% if navigation.picture %}
-                  <img class="rounded-circle g10f-icon-user" src="{{ navigation.picture }}" width="30" height="30" alt="">
-                {% else %}
-                  <i class="bi bi-person-circle"></i>
-                {% endif %}
-                {{ navigation.profile.title }}{% if strong %} <sup><i class="bi bi-shield-lock" title="{{ _('Strong authenticated') }}"></i></sup>{% endif %}</a>
-            {% else %}
-              <a class="nav-link" href="{{ url('relying_party:userinfo') }}"><i class="bi bi-person-circle"></i> {{ request.user }}{% if strong %} <sup><i class="bi bi-shield-lock" title="{{ _('Strong authenticated') }}"></i></sup>{% endif %}</a>
-            {% endif %}
-          </li>
-          <li class="nav-item">
-            {# The logout of this demo, it also ends the session here (RP-Initiated Logout) #}
-            <form method="post" action="{{ url('relying_party:logout') }}">{{ csrf_input }}
-              <button class="nav-link btn btn-link" type="submit"><i class="bi bi-box-arrow-left"></i> {{ _('Log out') }}</button>
-            </form>
+          {#- The profile at the SSO if its navigation API names one, otherwise the user info of this demo. #}
+          {%- set profile_href = navigation.profile.href if navigation and navigation.profile else url('relying_party:userinfo') %}
+          {%- set user_name = navigation.profile.title if navigation and navigation.profile else request.user %}
+          <li class="nav-item dropdown">
+            <a class="nav-link dropdown-toggle" href="#" id="navbarUserDropdown" role="button" data-bs-toggle="dropdown"
+               aria-expanded="false">
+              {#- The accessible name is "User" plus the visible user name (a theme may hide the name, the word stays) #}
+              <span class="visually-hidden">{{ _('User') }}</span>
+              {% if navigation and navigation.picture %}
+                <img class="rounded-circle g10f-icon-user" src="{{ navigation.picture }}" width="30" height="30" alt="">
+              {% else %}
+                <i class="bi bi-person-circle"></i>
+              {% endif %}
+              <span class="navbar-user-name">{{ user_name }}</span>
+              {%- if strong %} <sup><i class="bi bi-shield-lock" title="{{ _('Strong authenticated') }}"></i></sup>{% endif %}
+            </a>
+            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarUserDropdown">
+              <li><a class="dropdown-item" href="{{ profile_href }}"><i class="bi bi-person"></i> {{ _('Profile') }}</a></li>
+              <li>
+                {# The logout of this demo, it also ends the session at the SSO (RP-Initiated Logout) #}
+                <form method="post" action="{{ url('relying_party:logout') }}">{{ csrf_input }}
+                  <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-left"></i> {{ _('Log out') }}</button>
+                </form>
+              </li>
+            </ul>
           </li>
         {% else %}
           <li class="nav-item">
@@ -102,6 +101,7 @@
         </li>
       </ul>
     </div>
+    {% include 'theme/navbar_end.html' ignore missing %}
   </div>
 </nav>
 

@@ -139,6 +139,7 @@ Configuration
 | `DJANGO_LOG_LEVEL`                    | `INFO`                                                      | log level                                     |
 | `REQUESTS_LOG_LEVEL`                  | `INFO`                                                      | `DEBUG` logs every request to the identity providers, including the tokens |
 | `STATIC_ROOT`                         | `htdocs/static`                                             | directory of the static files (collectstatic) |
+| `EXTRA_TEMPLATE_DIR`                  | none                                                        | directory with a theme of the navigation bar, see below |
 
 The entrypoint of the image evaluates:
 
@@ -147,6 +148,15 @@ The entrypoint of the image evaluates:
 | `DJANGO_MIGRATE=on`           | runs `manage.py migrate` on start                                                   |
 | `DJANGO_CREATE_SUPERUSER=on`  | creates a superuser (`DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD`) if there are no users |
 | `DJANGO_LOAD_INITIAL_DATA=on` | loads the fixture `initial_data` if there are no users                              |
+
+A deployment can restyle the navigation bar without changing the image: `EXTRA_TEMPLATE_DIR` names a directory
+(e.g. mounted from a Kubernetes ConfigMap) that comes before `apps/templates`. Two files in it are used by
+`base.html`, both optional:
+
+| File                       | Use                                                                                    |
+|----------------------------|----------------------------------------------------------------------------------------|
+| `theme/navbar_header.html` | replaces `include/navbar_header.html`, the first row of the bar (name and toggler)     |
+| `theme/navbar_end.html`    | is added at the right end of the bar, e.g. a logo and a `<style>` element for `#global-navbar` |
 
 `DEBUG` is on only with `manage.py runserver`. With every other command the session cookie is marked as
 secure, so the login needs https there.

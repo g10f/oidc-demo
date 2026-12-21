@@ -79,11 +79,18 @@ MIDDLEWARE = [
 ROOT_URLCONF = 'the_site.urls'
 WSGI_APPLICATION = 'the_site.wsgi.application'
 
+# A deployment can add a theme without changing the image: a directory with theme/navbar_header.html (replaces the
+# first row of the navigation bar) and/or theme/navbar_end.html (added at its right end), mounted into the container
+# (e.g. from a Kubernetes ConfigMap). It comes first, so it could also replace other templates.
+TEMPLATE_DIRS = [BASE_DIR / 'templates']
+if os.getenv('EXTRA_TEMPLATE_DIR'):
+    TEMPLATE_DIRS.insert(0, Path(os.environ['EXTRA_TEMPLATE_DIR']))
+
 TEMPLATES = [
     # The pages of the demo, like in saml-demo.
     {
         'BACKEND': 'django.template.backends.jinja2.Jinja2',
-        'DIRS': [BASE_DIR / 'templates'],
+        'DIRS': TEMPLATE_DIRS,
         'APP_DIRS': False,
         'OPTIONS': {
             'environment': 'the_site.jinja2.environment',

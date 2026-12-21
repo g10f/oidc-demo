@@ -4,11 +4,13 @@ import json
 import tempfile
 import time
 from io import StringIO
+from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
+from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -905,7 +907,7 @@ class NavigationTest(DemoTestCase):
             self.app('wiki'), self.app('hidden', global_navigation=False), self.app('evil', 'javascript:alert(1)')]}
         self.login()
         response = self.client.get(reverse('relying_party:home'))
-        self.assertContains(response, '<a class="nav-link" href="https://wiki.example.com/">wiki</a>', html=True)
+        self.assertContains(response, '<a class="dropdown-item" href="https://wiki.example.com/">wiki</a>', html=True)
         self.assertNotContains(response, 'hidden.example.com')
         self.assertNotContains(response, 'javascript:')
         self.assertEqual(self.fake.navigation_requests[0]['Authorization'], 'Bearer access-1')
@@ -926,21 +928,14 @@ class NavigationTest(DemoTestCase):
         self.fake.navigation = {'id': 'user-1', 'apps': [self.app('wiki'), self.app('demo', 'https://testserver/oidc/')]}
         self.login()
         response = self.client.get(reverse('relying_party:home'))
-        self.assertContains(response, '<a class="nav-link active" href="https://testserver/oidc/" aria-current="page">demo</a>',
+        self.assertContains(response, '<a class="dropdown-item active" href="https://testserver/oidc/" aria-current="page">demo</a>',
                             html=True)
-        self.assertContains(response, '<a class="nav-link" href="https://wiki.example.com/">wiki</a>', html=True)
+        self.assertContains(response, '<a class="dropdown-item" href="https://wiki.example.com/">wiki</a>', html=True)
 
-    def test_four_applications_without_dropdown(self):
-        self.fake.navigation = {'id': 'user-1', 'apps': [self.app(f'app{i}') for i in range(4)]}
+    def test_no_applications_menu_without_applications(self):
+        self.fake.navigation = {'id': 'user-1', 'apps': []}
         self.login()
-        self.assertNotContains(self.client.get(reverse('relying_party:home')), 'dropdown-toggle')
-
-    def test_more_than_four_applications(self):
-        self.fake.navigation = {'id': 'user-1', 'apps': [self.app(f'app{i}') for i in range(5)]}
-        self.login()
-        response = self.client.get(reverse('relying_party:home'))
-        self.assertContains(response, 'dropdown-toggle')
-        self.assertContains(response, '<a class="dropdown-item" href="https://app4.example.com/">app4</a>', html=True)
+        self.assertNotContains(self.client.get(reverse('relying_party:home')), 'navbarAppsDropdown')
 
     def test_navigation_of_another_user_is_not_shown(self):
         self.fake.navigation = {'id': 'user-2', 'apps': [self.app('wiki')]}
@@ -981,23 +976,67 @@ class SessionMaxAgeTest(DemoTestCase):
 
 
 class BrandLinkTest(DemoTestCase):
-    def test_brand_links_to_the_identity_provider_after_the_login(self):
-        # Without a navigation API no identity provider is the one of the bar: before the login it names the demo.
-        self.assertContains(self.client.get(reverse('relying_party:home')), '<a class="navbar-brand" href="/">')
-        self.idp.home_uri = 'https://idp.example.com/'
-        self.idp.save()
-        self.login()
-        response = self.client.get(reverse('relying_party:home'))
-        self.assertContains(response, '<a class="navbar-brand" href="https://idp.example.com/">')
-
-
-    def test_brand_links_to_the_sso_before_the_login(self):
+    def test_brand_names_the_demo_and_links_to_its_home(self):
+        # The name of the app on the left, as in all apps of the SSO: before and after the login.
         self.idp.home_uri = 'https://idp.example.com/'
         self.idp.user_navigation_uri = f'{ISSUER}/navigation/'
         self.idp.save()
+        for logged_in in (False, True):
+            if logged_in:
+                self.login()
+            response = self.client.get(reverse('relying_party:home'))
+            self.assertContains(response, '<a class="navbar-brand" href="/">')
+            self.assertNotContains(response, 'https://idp.example.com/')
+
+
+class NavbarThemeTest(DemoTestCase):
+    """
+    A deployment restyles the bar with theme/navbar_header.html and theme/navbar_end.html in EXTRA_TEMPLATE_DIR
+    (settings.py).
+    """
+
+    def get_home_with_theme(self, files):
+        with tempfile.TemporaryDirectory() as theme_dir:
+            (Path(theme_dir) / 'theme').mkdir()
+            for name, content in files.items():
+                (Path(theme_dir) / 'theme' / name).write_text(content)
+            templates = [dict(settings.TEMPLATES[0], DIRS=[Path(theme_dir)] + settings.TEMPLATE_DIRS)] + \
+                settings.TEMPLATES[1:]
+            with override_settings(TEMPLATES=templates):
+                return self.client.get(reverse('relying_party:home'))
+
+    def test_without_theme_the_bar_is_unchanged(self):
         response = self.client.get(reverse('relying_party:home'))
-        self.assertContains(response, '<a class="navbar-brand" href="https://idp.example.com/">')
-        self.assertContains(response, str(self.idp))
+        self.assertContains(response, 'id="global-navbar"')
+        self.assertContains(response, '<a class="navbar-brand" href="/">')
+        self.assertContains(response, 'class="navbar-toggler ms-auto"')
+        self.assertNotContains(response, 'navbar-theme-test')
+
+    def test_theme_from_extra_template_dir_ends_the_bar(self):
+        response = self.get_home_with_theme({'navbar_end.html': '<a class="navbar-theme-test"></a>'})
+        self.assertContains(response, '<a class="navbar-theme-test"></a>\n  </div>\n</nav>')
+        # the header of the demo stays
+        self.assertContains(response, 'class="navbar-toggler ms-auto"')
+
+    def test_theme_replaces_the_header_of_the_bar(self):
+        response = self.get_home_with_theme({'navbar_header.html': '<a class="navbar-brand navbar-theme-test">X</a>'})
+        self.assertContains(response, '<div class="navbar-header">\n      <a class="navbar-brand navbar-theme-test">X</a>')
+        self.assertNotContains(response, 'OIDC Demo\n</a>')
+
+
+class UserMenuTest(DemoTestCase):
+    def test_user_menu_with_profile_and_logout(self):
+        self.login()
+        response = self.client.get(reverse('relying_party:home'))
+        self.assertContains(response, 'id="navbarUserDropdown"')
+        # without the navigation API of the SSO the profile is the user info of this demo
+        self.assertContains(response, f'<a class="dropdown-item" href="{reverse("relying_party:userinfo")}">', count=1)
+        self.assertContains(response, f'<form method="post" action="{reverse("relying_party:logout")}">')
+
+    def test_log_in_without_user_menu(self):
+        response = self.client.get(reverse('relying_party:home'))
+        self.assertNotContains(response, 'navbarUserDropdown')
+        self.assertContains(response, f'href="{reverse("relying_party:login")}"')
 
 
 class StrongAuthenticationTest(DemoTestCase):
