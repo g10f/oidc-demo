@@ -295,12 +295,30 @@ def picture(request):
     return HttpResponseRedirect(reverse('relying_party:userinfo'))
 
 
+def is_this_demo(app, request):
+    """
+    Whether an app of the navigation is this demo: its link has the host of the request. Only the host is compared,
+    the scheme behind the proxy may differ.
+    """
+    return urlsplit(app['href']).netloc.lower() == request.get_host().lower()
+
+
 def user_navigation(request):
     """
-    The shared navigation bar of the g10f SSO for base.html (see protocol.fetch_navigation), kept in the session for
-    5 minutes so that not every page asks the SSO. None if there is none; an error only leaves the bar as without
-    navigation, it is no reason to fail the page.
+    The shared navigation bar of the g10f SSO for base.html. Its apps menu only lists the other apps: this demo is
+    left out, its name is already at the left of the bar, and without other apps there is no menu.
+    None if there is no navigation; an error only leaves the bar as without navigation, it is no reason to fail the
+    page.
     """
+    navigation = _session_navigation(request)
+    if navigation is None:
+        return None
+    return {**navigation, 'apps': [app for app in navigation['apps'] if not is_this_demo(app, request)]}
+
+
+def _session_navigation(request):
+    """The navigation from the SSO (see protocol.fetch_navigation), kept in the session for 5 minutes so that not
+    every page asks the SSO."""
     login, client = browser_session.current_login(request)
     if client is None or not client.identity_provider.user_navigation_uri:
         return None
