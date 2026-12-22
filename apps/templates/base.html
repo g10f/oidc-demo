@@ -25,7 +25,7 @@
 {#
   The same navigation bar as in the g10f SSO and the other apps connected to it (sso/templates/include/
   global_navigation.html): the name of this demo on the left, the applications of the user from the navigation API
-  behind the grid icon (without this demo), the user menu and the colour mode toggle. Without navigation API the same
+  behind the grid icon (this demo is the active entry), the user menu and the colour mode toggle. Without navigation API the same
   layout with the user info of this demo.
 
   A deployment can restyle the bar without changing the image, with templates in EXTRA_TEMPLATE_DIR (settings.py):
@@ -34,7 +34,7 @@
   - theme/navbar_end.html is added at the right end of the bar (e.g. a logo and a <style> element).
 #}
 {%- set navigation = user_navigation(request) %}
-{#- The other apps of the user: this demo itself is left out (relying_party.views.user_navigation). #}
+{#- The apps of the user: this demo is marked, no menu without another app (relying_party.views.user_navigation). #}
 {%- set apps = navigation.apps if navigation else [] %}
 {%- set strong = login_client and is_strong_authentication(login, login_client.identity_provider) %}
 <nav class="navbar navbar-expand-md navbar-dark fixed-top bg-brand" id="global-navbar">
@@ -52,7 +52,7 @@
             </a>
             <ul class="dropdown-menu" aria-labelledby="navbarAppsDropdown">
               {% for app in apps %}
-                <li><a class="dropdown-item" href="{{ app.href }}">{{ app.title }}</a></li>
+                <li><a class="dropdown-item{% if app.is_current_app %} active{% endif %}" href="{{ app.href }}"{% if app.is_current_app %} aria-current="true"{% endif %}>{{ app.title }}</a></li>
               {% endfor %}
             </ul>
           </li>

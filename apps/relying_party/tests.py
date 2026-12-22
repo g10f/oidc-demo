@@ -924,12 +924,13 @@ class NavigationTest(DemoTestCase):
         self.assertContains(response, f'href="{ISSUER}/accounts/profile/"')
         self.assertContains(response, f'src="{ISSUER}/media/ada.png"')
 
-    def test_this_demo_is_left_out_of_the_applications(self):
-        # its name is at the left of the bar
+    def test_this_demo_is_the_active_entry_of_the_applications(self):
         self.fake.navigation = {'id': 'user-1', 'apps': [self.app('wiki'), self.app('demo', 'https://testserver/oidc/')]}
         self.login()
         response = self.client.get(reverse('relying_party:home'))
-        self.assertNotContains(response, 'https://testserver/oidc/')
+        self.assertContains(
+            response, '<a class="dropdown-item active" href="https://testserver/oidc/" aria-current="true">demo</a>',
+            html=True)
         self.assertContains(response, '<a class="dropdown-item" href="https://wiki.example.com/">wiki</a>', html=True)
 
     def test_no_applications_menu_with_only_this_demo(self):

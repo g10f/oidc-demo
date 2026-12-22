@@ -305,15 +305,20 @@ def is_this_demo(app, request):
 
 def user_navigation(request):
     """
-    The shared navigation bar of the g10f SSO for base.html. Its apps menu only lists the other apps: this demo is
-    left out, its name is already at the left of the bar, and without other apps there is no menu.
+    The shared navigation bar of the g10f SSO for base.html. Its apps menu lists all apps, as in the SSO and the other
+    apps: this demo stays in the list and is marked with is_current_app. Without another app than this demo there is
+    no menu: a menu that only leads to the page the user is on is left out.
     None if there is no navigation; an error only leaves the bar as without navigation, it is no reason to fail the
     page.
     """
     navigation = _session_navigation(request)
     if navigation is None:
         return None
-    return {**navigation, 'apps': [app for app in navigation['apps'] if not is_this_demo(app, request)]}
+    # new dicts: the ones of the navigation are kept in the session
+    apps = [{**app, 'is_current_app': is_this_demo(app, request)} for app in navigation['apps']]
+    if all(app['is_current_app'] for app in apps):
+        apps = []
+    return {**navigation, 'apps': apps}
 
 
 def _session_navigation(request):
