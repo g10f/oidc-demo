@@ -322,11 +322,15 @@ def user_navigation(request):
 
 
 def _session_navigation(request):
-    """The navigation from the SSO (see protocol.fetch_navigation), kept in the session for 5 minutes so that not
-    every page asks the SSO."""
+    """
+    The navigation from the ID token, or from the API of the SSO if the identity provider has one (see
+    protocol.fetch_navigation). That is kept in the session for 5 minutes so that not every page asks the SSO.
+    """
     login, client = browser_session.current_login(request)
-    if client is None or not client.identity_provider.user_navigation_uri:
+    if client is None:
         return None
+    if not client.identity_provider.user_navigation_uri:
+        return protocol.navigation_from_claims(client, login['tokens'].get('id_token_claims') or {})
     cached = request.session.get(browser_session.NAVIGATION_KEY)
     # 'navigation' in cached: an earlier development version kept another format in running sessions
     if cached and 'navigation' in cached and time.time() - cached['fetched_at'] < NAVIGATION_CACHE_SECONDS:

@@ -60,7 +60,7 @@
       </ul>
       <ul class="navbar-nav">
         {% if request.user.is_authenticated %}
-          {#- The profile at the SSO if its navigation API names one, otherwise the user info of this demo. #}
+          {#- The profile at the identity provider if the navigation names one, otherwise the user info of this demo. #}
           {%- set profile_href = navigation.profile.href if navigation and navigation.profile else url('relying_party:userinfo') %}
           {%- set user_name = navigation.profile.title if navigation and navigation.profile else request.user %}
           <li class="nav-item dropdown">

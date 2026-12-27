@@ -91,7 +91,10 @@ Admin
 
 Features of the g10f SSO, set at the identity provider:
 - `user_navigation_uri`: the navigation bar shows the applications, the profile and the picture of the user like
-  the bar of the SSO, loaded on the server with the access token and kept 5 minutes in the session
+  the bar of the SSO, loaded on the server with the access token and kept 5 minutes in the session. Without it they
+  come from the ID token: the applications from the claim `apps`
+  (`[{"id": "wiki", "title": "Wiki", "url": "https://wiki.example.com/", "order": 10}]`), the picture from `picture`, and
+  the profile links to `profile_uri`
 - `picture_endpoint`: upload and delete the picture on the user info page, needs the scope `picture`; the size
   limit (`max_size`) comes from the SSO
 - `strong_acr_values` (`2` for the SSO): a shield next to the user after a two factor login; `amr` with `mfa`

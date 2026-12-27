@@ -953,6 +953,31 @@ class NavigationTest(DemoTestCase):
         self.assertEqual(self.client.get(reverse('relying_party:home')).status_code, 200)
 
 
+class NavigationFromClaimsTest(DemoTestCase):
+    def test_apps_profile_and_picture_from_the_id_token(self):
+        self.idp.profile_uri = f'{ISSUER}/account/'
+        self.idp.save()
+        self.login(name='Ada Lovelace', picture=f'{ISSUER}/media/ada.png', apps=[
+            {'id': 'wiki', 'title': 'Wiki', 'url': 'https://wiki.example.com/', 'order': 10},
+            {'id': 'demo', 'title': 'Demo', 'url': 'https://testserver/oidc/initiate/?iss=x', 'order': 20},
+            {'id': 'evil', 'title': 'Evil', 'url': 'javascript:alert(1)'}, {'id': 'no-url'}, 'no-object'])
+        response = self.client.get(reverse('relying_party:home'))
+        self.assertContains(response, '<a class="dropdown-item" href="https://wiki.example.com/">Wiki</a>', html=True)
+        self.assertContains(response, 'aria-current="true">Demo</a>')
+        self.assertContains(response, f'<a class="dropdown-item" href="{ISSUER}/account/">')
+        self.assertContains(response, '<span class="navbar-user-name">Ada Lovelace</span>')
+        self.assertContains(response, f'src="{ISSUER}/media/ada.png"')
+        self.assertNotContains(response, 'Evil')
+        self.assertEqual(self.fake.navigation_requests, [])
+
+    def test_wrong_or_missing_claims_do_not_break_the_page(self):
+        for claims in ({}, {'apps': 'wiki', 'picture': {'url': 'x'}}, {'apps': None, 'picture': 'javascript:alert(1)'}):
+            self.login(**claims)
+            response = self.client.get(reverse('relying_party:home'))
+            self.assertNotContains(response, 'navbarAppsDropdown')
+            self.assertNotContains(response, 'javascript:alert')
+
+
 class SessionMaxAgeTest(DemoTestCase):
     def test_session_ends_after_session_max_age(self):
         self.client_config.session_max_age = 600

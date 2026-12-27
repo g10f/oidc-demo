@@ -538,6 +538,22 @@ def fetch_navigation(client, access_token, sub):
     return {'apps': apps, 'profile': profile, 'picture': picture}
 
 
+def navigation_from_claims(client, claims):
+    """
+    The navigation from the ID token, in the format of fetch_navigation. "apps" is not a standard claim: a list of
+    {"id", "title", "url", "order"}, already sorted by the identity provider. "name" and "picture" are standard claims
+    (Core 5.1).
+    """
+    apps = claims.get('apps')
+    apps = [{'title': str(app.get('title', '')), 'href': app['url']} for app in (apps if isinstance(apps, list) else [])
+            if isinstance(app, dict) and is_http_url(app.get('url'))]
+    profile = None
+    if client.identity_provider.profile_uri and claims.get('name'):
+        profile = {'title': str(claims['name']), 'href': client.identity_provider.profile_uri}
+    picture = claims.get('picture')
+    return {'apps': apps, 'profile': profile, 'picture': picture if is_http_url(picture) else None}
+
+
 
 def _picture_request(client, method, access_token, **kwargs):
     identity_provider = client.identity_provider
