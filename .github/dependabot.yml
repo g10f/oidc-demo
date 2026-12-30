@@ -1,7 +1,7 @@
 version: 2
 # cooldown: a new version is proposed only 7 days after its release. Compromised releases of actions and packages
 # were found and withdrawn within hours or days so far; the wait keeps them out, also with the automerge of
-# .github/workflows/dependabot-automerge.yaml.
+# .github/workflows/pull-request.yaml.
 updates:
   # Maintain dependencies for GitHub Actions
   - package-ecosystem: "github-actions"
@@ -24,11 +24,11 @@ updates:
   - package-ecosystem: "pip"
     directory: "/requirements"
     schedule:
-      interval: "weekly"
+      interval: "daily"
     cooldown:
       default-days: 7
     groups:
-      # minor and patch updates in one PR per week, major updates one PR each
+      # minor and patch updates in one PR, major updates one PR each
       python-minor-and-patch:
         update-types:
           - "minor"
@@ -39,7 +39,7 @@ updates:
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
-      interval: "weekly"
+      interval: "daily"
     cooldown:
       default-days: 7
     ignore:

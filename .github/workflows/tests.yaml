@@ -1,0 +1,43 @@
+name: tests
+
+# Builds the image and runs the checks and tests in it, called by pull-request.yaml and release.yaml.
+on: workflow_call
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: oidc_demo
+          POSTGRES_PASSWORD: oidc_demo
+          POSTGRES_DB: oidc_demo
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U oidc_demo" --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image
+        run: docker build -t test-image .
+
+      - name: Check, migrations and tests
+        run: |
+          docker run --rm --network host \
+            -e SECRET_KEY=only-for-the-tests \
+            -e DATABASE_URL=postgres://oidc_demo:oidc_demo@localhost:5432/oidc_demo \
+            test-image \
+            sh -c './manage.py check && ./manage.py makemigrations --check --dry-run && ./manage.py test'
+
+  # The compiled CSS is committed and not built in the image, so an update that breaks the build would go unnoticed.
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build CSS and copy the vendor files
+        run: npm install --ignore-scripts --no-audit --no-fund && npm run build

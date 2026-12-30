@@ -1,0 +1,111 @@
+name: nightly release
+
+# Releases the updates that pull-request.yaml has merged: when nothing else has changed the image since the last
+# release, the next patch version is tagged and ci.yaml builds and deploys it. As soon as a person has merged or pushed
+# something (also a major update of Dependabot), nothing is released, that is done by hand with "git release".
+#
+# Without the repository variable AUTO_RELEASE=true this is a dry run, which only shows the version it would release:
+#   gh variable set AUTO_RELEASE --body true
+# GitHub stops the schedule after 60 days without activity in the repository and sends a mail before.
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # all commits and tags since the last release
+          fetch-depth: 0
+
+      - name: Find the next version
+        id: version
+        run: |
+          latest=$(git tag --list --sort=-version:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n1)
+          # the files that go into the image; a new version of an action, for example, needs no release
+          paths=(Dockerfile .dockerignore requirements/base.in requirements/base.txt apps)
+          # --first-parent: who has merged or pushed to main. The authors of the merged commits don't tell that, a major
+          # update merged by hand is from Dependabot too.
+          authors=$(git log --first-parent --format='%an' "$latest..HEAD" -- "${paths[@]}")
+
+          if [ -z "$authors" ]; then
+            echo "::notice::The image has not changed since $latest, nothing to release."
+            exit 0
+          fi
+          if echo "$authors" | grep -qvxF 'github-actions[bot]'; then
+            echo "::notice::There are changes since $latest that were not merged automatically, release them with git release."
+            exit 0
+          fi
+
+          IFS=. read -r major minor patch <<< "$latest"
+          version="$major.$minor.$((patch + 1))"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "::notice::Next release: $version (previous release: $latest)"
+          git log --no-merges --format='- %s' "$latest..HEAD" >> "$GITHUB_STEP_SUMMARY"
+
+  # Once more on main: every PR was tested alone, not together with the ones merged after it.
+  test:
+    needs: check
+    if: needs.check.outputs.version != ''
+    uses: ./.github/workflows/tests.yaml
+
+  release:
+    needs: [check, test]
+    if: vars.AUTO_RELEASE == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # push the commit and the tag, create the release entry
+      actions: write   # start ci.yaml
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # The same steps as "git release". If main has changed since the test, the push fails and nothing is released.
+      - name: Write the version, tag and push
+        run: |
+          latest=$(git describe --tags --abbrev=0)
+          git log --no-merges --format='- %s' "$latest..HEAD" > "$RUNNER_TEMP/notes.md"
+          sed -i -E "s/^__version__ = .*/__version__ = '$VERSION'/" apps/the_site/__init__.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "release $VERSION" -- apps/the_site/__init__.py
+          git tag -a "$VERSION" -m "release $VERSION"
+          git push --atomic origin HEAD:main "refs/tags/$VERSION"
+
+      - name: Create the release entry
+        run: gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
+
+      # A tag pushed with the GITHUB_TOKEN starts no workflow, so ci.yaml is started here. This job waits for it, so that
+      # a failed build fails the nightly run: the next night there is nothing new to release and it would go unnoticed.
+      # After a failure start it again by hand: gh workflow run ci.yaml --ref X.Y.Z
+      - name: Build and start the deploy
+        timeout-minutes: 45
+        run: |
+          gh workflow run ci.yaml --ref "$VERSION"
+          run_id=""
+          for _ in $(seq 1 30); do
+            run_id=$(gh run list --workflow ci.yaml --branch "$VERSION" --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')
+            [ -z "$run_id" ] || break
+            sleep 5
+          done
+          if [ -z "$run_id" ]; then
+            echo "::error::The run of ci.yaml for $VERSION was not found."
+            exit 1
+          fi
+          gh run watch "$run_id" --exit-status --interval 30
