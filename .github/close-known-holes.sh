@@ -1,6 +1,7 @@
 #!/bin/bash
 # Raises the Python packages that have a known security hole, and only those, to the newest version of their release line:
-# the same major version, for Django the same feature release (e.g. 5.2.x). Everything else stays for a decision by hand.
+# the same major version, for Django and Wagtail the same feature release (e.g. 5.2.x). Everything else stays for a
+# decision by hand.
 # On purpose without the waiting time of dependabot.yml: here an open hole is the greater risk.
 # Changes the files in requirements/, commits nothing. Called by release.yaml; needs pip-audit, pip-tools and jq.
 set -euo pipefail
@@ -40,7 +41,7 @@ upgrades=()
 pinned=()
 while read -r name version _; do
     IFS=. read -r major minor _ <<< "$version"
-    if [ "$name" = django ]; then
+    if [ "$name" = django ] || [ "$name" = wagtail ]; then
         upgrades+=(--upgrade-package "$name<$major.$((minor + 1))")
     else
         upgrades+=(--upgrade-package "$name<$((major + 1))")
