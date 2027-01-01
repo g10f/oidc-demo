@@ -244,9 +244,9 @@ Bootstrap icons from `node_modules` to `apps/static`. The results are committed.
 Release
 -------
 Minor and patch updates of Dependabot are merged when the tests pass (`.github/workflows/pull-request.yaml`). They are
-released automatically twice a day, and so are updates of Debian (`release.yaml`, only with the repository variable
-`AUTO_RELEASE=true`, otherwise a dry run). If the build of such a release fails, start it again:
-`gh workflow run ci.yaml --ref X.Y.Z`. All other changes are released by hand.
+released automatically twice a day, and so are security updates of the Python packages and updates of Debian
+(`release.yaml`, only with the repository variable `AUTO_RELEASE=true`, otherwise a dry run). If the build of such a
+release fails, start it again: `gh workflow run ci.yaml --ref X.Y.Z`. All other changes are released by hand.
 
 A release is a git tag `X.Y.Z`. It is created with `git release` (a small release script):
 

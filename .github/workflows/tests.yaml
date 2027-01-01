@@ -1,7 +1,13 @@
 name: tests
 
 # Builds the image and runs the checks and tests in it, called by pull-request.yaml and release.yaml.
-on: workflow_call
+on:
+  workflow_call:
+    inputs:
+      patch:
+        description: Change of requirements/ that is not on main yet, from release.yaml
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -21,6 +27,12 @@ jobs:
         options: --health-cmd "pg_isready -U oidc_demo" --health-interval 2s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v7
+
+      - name: Apply the security updates
+        if: inputs.patch != ''
+        env:
+          PATCH: ${{ inputs.patch }}
+        run: echo "$PATCH" | git apply
 
       - name: Build the image
         run: docker build -t test-image .

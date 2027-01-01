@@ -1,9 +1,9 @@
 name: automatic release
 
-# Releases the updates that pull-request.yaml has merged, and the updates of Debian: when nothing else has changed the
-# image since the last release, the next patch version is tagged and ci.yaml builds and deploys it. As soon as a person
-# has merged or pushed something (also a major update of Dependabot), nothing is released, that is done by hand with
-# "git release".
+# Releases security updates of the Python packages (close-known-holes.sh), the updates of Debian and the updates that
+# pull-request.yaml has merged: when nothing else has changed the image since the last release, the next patch version is
+# tagged and ci.yaml builds and deploys it. As soon as a person has merged or pushed something (also a major update of
+# Dependabot), nothing is released, that is done by hand with "git release".
 #
 # Without the repository variable AUTO_RELEASE=true this is a dry run, which only shows the version it would release:
 #   gh variable set AUTO_RELEASE --body true
@@ -25,14 +25,35 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      patch: ${{ steps.holes.outputs.patch }}
     steps:
       - uses: actions/checkout@v7
         with:
           # all commits and tags since the last release
           fetch-depth: 0
 
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+
+      # This job runs foreign tools, so it has no write access. It only hands on the change of requirements/.
+      - name: Close known holes of the Python packages
+        id: holes
+        run: |
+          # for repositories with psycopg-c: pip-compile needs pg_config to read its dependencies
+          sudo apt-get update -qq && sudo apt-get install -y -qq libpq-dev
+          pip install --quiet "$(grep '^pip-tools==' requirements/dev.txt)" pip-audit==2.10.1
+          .github/close-known-holes.sh
+          {
+            echo "patch<<END_OF_PATCH"
+            git diff -- requirements
+            echo "END_OF_PATCH"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Find the next version
         id: version
+        env:
+          PATCH: ${{ steps.holes.outputs.patch }}
         run: |
           latest=$(git tag --list --sort=-version:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n1)
           # the files that go into the image; a new version of an action, for example, needs no release
@@ -41,7 +62,7 @@ jobs:
           # update merged by hand is from Dependabot too.
           authors=$(git log --first-parent --format='%an' "$latest..HEAD" -- "${paths[@]}")
 
-          if [ -z "$authors" ]; then
+          if [ -z "$authors" ] && [ -z "$PATCH" ]; then
             # Updates of Debian change no file here. The Dockerfile installs them, so the same code is released again.
             docker run --rm --user 0 --entrypoint sh "ghcr.io/$GITHUB_REPOSITORY:$latest" \
               -ec 'apt-get update --error-on=any >&2; apt-get --simulate upgrade' > "$RUNNER_TEMP/debian.txt"
@@ -49,8 +70,9 @@ jobs:
               echo "::notice::Nothing has changed since $latest and Debian has no updates, nothing to release."
               exit 0
             fi
-          elif echo "$authors" | grep -qvxF 'github-actions[bot]'; then
+          elif [ -n "$authors" ] && echo "$authors" | grep -qvxF 'github-actions[bot]'; then
             echo "::notice::There are changes since $latest that were not merged automatically, release them with git release."
+            [ -z "$PATCH" ] || echo "::warning::They hold up security updates, which are released in the next run after that."
             exit 0
           fi
 
@@ -59,8 +81,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "::notice::Next release: $version (previous release: $latest)"
           git log --no-merges --format='- %s' "$latest..HEAD" >> "$GITHUB_STEP_SUMMARY"
-          if [ -z "$authors" ]; then
-            echo "- updates of Debian" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$PATCH" ]; then
+            echo "- security updates of Python packages:" >> "$GITHUB_STEP_SUMMARY"
+            echo "$PATCH" | grep -E '^[-+][a-z0-9]' | sed 's/^/      /' >> "$GITHUB_STEP_SUMMARY"
           fi
 
   # Once more on main: every PR was tested alone, not together with the ones merged after it.
@@ -68,6 +91,8 @@ jobs:
     needs: check
     if: needs.check.outputs.version != ''
     uses: ./.github/workflows/tests.yaml
+    with:
+      patch: ${{ needs.check.outputs.patch }}
 
   release:
     needs: [check, test]
@@ -79,6 +104,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       VERSION: ${{ needs.check.outputs.version }}
+      PATCH: ${{ needs.check.outputs.patch }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -87,12 +113,25 @@ jobs:
       # The same steps as "git release". If main has changed since the test, the push fails and nothing is released.
       - name: Write the version, tag and push
         run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           latest=$(git describe --tags --abbrev=0)
+          # Both come from the job that runs foreign tools.
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The version is not of the form X.Y.Z."
+            exit 1
+          fi
+          if [ -n "$PATCH" ]; then
+            echo "$PATCH" | git apply --index
+            if git diff --cached --no-renames --name-only | grep -v '^requirements/'; then
+              echo "::error::The security updates change other files than requirements/."
+              exit 1
+            fi
+            git commit -m "security updates of python packages"
+          fi
           git log --no-merges --format='- %s' "$latest..HEAD" > "$RUNNER_TEMP/notes.md"
           [ -s "$RUNNER_TEMP/notes.md" ] || echo "- updates of Debian" > "$RUNNER_TEMP/notes.md"
           sed -i -E "s/^__version__ = .*/__version__ = '$VERSION'/" apps/the_site/__init__.py
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "release $VERSION" -- apps/the_site/__init__.py
           git tag -a "$VERSION" -m "release $VERSION"
           git push --atomic origin HEAD:main "refs/tags/$VERSION"
