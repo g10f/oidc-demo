@@ -20,8 +20,9 @@ ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
 # Runtime packages: libpq5 for psycopg, media-types for the mimetypes module,
 # postgresql-client and procps for working in the container
+# upgrade: the updates of Debian that the base image does not have yet, see .github/workflows/release.yaml
 RUN set -ex \
-    && apt-get update && apt-get install -y --no-install-recommends libpq5 media-types postgresql-client procps \
+    && apt-get update --error-on=any && apt-get upgrade -y && apt-get install -y --no-install-recommends libpq5 media-types postgresql-client procps \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /venv /venv

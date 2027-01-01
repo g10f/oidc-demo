@@ -1,15 +1,16 @@
-name: nightly release
+name: automatic release
 
-# Releases the updates that pull-request.yaml has merged: when nothing else has changed the image since the last
-# release, the next patch version is tagged and ci.yaml builds and deploys it. As soon as a person has merged or pushed
-# something (also a major update of Dependabot), nothing is released, that is done by hand with "git release".
+# Releases the updates that pull-request.yaml has merged, and the updates of Debian: when nothing else has changed the
+# image since the last release, the next patch version is tagged and ci.yaml builds and deploys it. As soon as a person
+# has merged or pushed something (also a major update of Dependabot), nothing is released, that is done by hand with
+# "git release".
 #
 # Without the repository variable AUTO_RELEASE=true this is a dry run, which only shows the version it would release:
 #   gh variable set AUTO_RELEASE --body true
 # GitHub stops the schedule after 60 days without activity in the repository and sends a mail before.
 on:
   schedule:
-    - cron: '17 2 * * *'
+    - cron: '17 2,14 * * *'
   workflow_dispatch:
 
 permissions:
@@ -41,10 +42,14 @@ jobs:
           authors=$(git log --first-parent --format='%an' "$latest..HEAD" -- "${paths[@]}")
 
           if [ -z "$authors" ]; then
-            echo "::notice::The image has not changed since $latest, nothing to release."
-            exit 0
-          fi
-          if echo "$authors" | grep -qvxF 'github-actions[bot]'; then
+            # Updates of Debian change no file here. The Dockerfile installs them, so the same code is released again.
+            docker run --rm --user 0 --entrypoint sh "ghcr.io/$GITHUB_REPOSITORY:$latest" \
+              -ec 'apt-get update --error-on=any >&2; apt-get --simulate upgrade' > "$RUNNER_TEMP/debian.txt"
+            if ! grep '^Inst' "$RUNNER_TEMP/debian.txt"; then
+              echo "::notice::Nothing has changed since $latest and Debian has no updates, nothing to release."
+              exit 0
+            fi
+          elif echo "$authors" | grep -qvxF 'github-actions[bot]'; then
             echo "::notice::There are changes since $latest that were not merged automatically, release them with git release."
             exit 0
           fi
@@ -54,6 +59,9 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "::notice::Next release: $version (previous release: $latest)"
           git log --no-merges --format='- %s' "$latest..HEAD" >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$authors" ]; then
+            echo "- updates of Debian" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   # Once more on main: every PR was tested alone, not together with the ones merged after it.
   test:
@@ -81,6 +89,7 @@ jobs:
         run: |
           latest=$(git describe --tags --abbrev=0)
           git log --no-merges --format='- %s' "$latest..HEAD" > "$RUNNER_TEMP/notes.md"
+          [ -s "$RUNNER_TEMP/notes.md" ] || echo "- updates of Debian" > "$RUNNER_TEMP/notes.md"
           sed -i -E "s/^__version__ = .*/__version__ = '$VERSION'/" apps/the_site/__init__.py
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -92,7 +101,7 @@ jobs:
         run: gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
 
       # A tag pushed with the GITHUB_TOKEN starts no workflow, so ci.yaml is started here. This job waits for it, so that
-      # a failed build fails the nightly run: the next night there is nothing new to release and it would go unnoticed.
+      # a failed build fails this run too and GitHub sends a mail.
       # After a failure start it again by hand: gh workflow run ci.yaml --ref X.Y.Z
       - name: Build and start the deploy
         timeout-minutes: 45

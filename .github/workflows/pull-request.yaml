@@ -2,7 +2,7 @@ name: pull request
 
 # Tests every PR and merges the ones of Dependabot when the tests pass: minor and patch updates of Python packages,
 # GitHub Actions and npm, and the patch updates of the Docker base image (dependabot.yml proposes no other ones for
-# it). Major updates stay for a manual merge. A merge to main deploys nothing, release.yaml does that at night.
+# it). Major updates stay for a manual merge. A merge to main deploys nothing, release.yaml does that twice a day.
 on: pull_request
 
 permissions:
